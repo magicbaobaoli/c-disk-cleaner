@@ -1,6 +1,6 @@
 {
   "name": "dsh-cleaner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DSH-Cleaner — DSH 里一枚常驻的小垃圾桶按钮，随时清理可安全重建的缓存。",
   "type": "module",
   "main": "lib/index.js",
