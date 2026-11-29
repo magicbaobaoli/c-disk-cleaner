@@ -195,6 +195,53 @@ let scanned = null
   void first
 }
 
+// ── 新增目标（0.6.0）：路径与安全边界 ──────────────────────────────────────
+{
+  // 造一个假的 Roaming/APPDATA 与工具链目录，验证新目标的 roots 拼得对
+  const roaming = join(root, 'roaming')
+  const desktopCache = join(roaming, '@deepseek-ai', 'dsh-desktop', 'Cache')
+  const codeCache = join(roaming, '@deepseek-ai', 'dsh-desktop', 'Code Cache')
+  await put(join(desktopCache, 'a.bin'), 'x'.repeat(1024))
+  await put(join(codeCache, 'b.bin'), 'y'.repeat(2048))
+
+  // 用测试开头固定的 home（= process.env.DSH_HOME），别用会被中途改的 HOME
+  const tf = join(home, 'dsh-windows-mcp', 'toolchain')
+  await put(join(tf, '0.8.9', 'old.bin'), 'o'.repeat(4096))
+  await put(join(tf, '0.9.0', 'new.bin'), 'n'.repeat(4096))
+
+  const hf = join(root, 'home', '.cache', 'huggingface', 'hub')
+  await put(join(hf, 'model', 'w.bin'), 'h'.repeat(1024))
+
+  // host 每次请求都会重新拼 targets()，所以换个进程内 env 就能生效
+  const savedAppData = process.env.APPDATA
+  const savedUserProfile = process.env.USERPROFILE
+  process.env.APPDATA = roaming
+  process.env.USERPROFILE = join(root, 'home')
+
+  const { body } = await call('/dsh-cleaner/targets')
+  const ids = (body.targets || []).map((t) => t.id)
+  check('/targets 含新增的 DSH 界面渲染缓存', ids.includes('dsh-electron'), JSON.stringify(ids))
+  check('/targets 含 DSH 会话索引缓存', ids.includes('dsh-session-cache'))
+  check('/targets 含 HuggingFace 缓存（可选）', ids.includes('hf-hub'))
+  check('/targets 含旧版工具链残留（可选）', ids.includes('stale-toolchains'))
+
+  const scan = await (await call('/dsh-cleaner/scan?force=1')).body
+  const byId = Object.fromEntries((scan.items || []).map((i) => [i.id, i]))
+  check('能统计出 DSH 界面渲染缓存大小', (byId['dsh-electron']?.bytes ?? 0) >= 3072, JSON.stringify(byId['dsh-electron']))
+  check('HuggingFace 缓存被标成「可选」（默认不勾）', byId['hf-hub']?.defaultOn === false)
+  check('旧版工具链被标成「可选」', byId['stale-toolchains']?.defaultOn === false)
+  check('旧版工具链只算旧版本（不含最新版）', (byId['stale-toolchains']?.bytes ?? 0) === 4096, JSON.stringify(byId['stale-toolchains']))
+
+  // 清理「旧版工具链」时，绝不能删掉最新版
+  const r = await (await call('/dsh-cleaner/clean-item?id=stale-toolchains', { method: 'POST' })).body
+  check('清理旧版工具链释放了旧版本', Number(r.freed) >= 4096, String(r.freed))
+  check('旧版工具链目录已删', await stat(join(tf, '0.8.9')).then(() => false).catch(() => true) === true)
+  check('最新版工具链被保留（关键安全边界）', await stat(join(tf, '0.9.0', 'new.bin')).then(() => true).catch(() => false))
+
+  if (savedAppData === undefined) delete process.env.APPDATA; else process.env.APPDATA = savedAppData
+  if (savedUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = savedUserProfile
+}
+
 // ── /config：偏好持久化 ────────────────────────────────────────────────────
 {
   const initial = await call('/dsh-cleaner/config')
