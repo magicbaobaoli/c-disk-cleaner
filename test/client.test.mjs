@@ -183,9 +183,9 @@ check('rail 形态贴右边缘', css.includes('data-shape="rail"') && css.includ
 check('按钮可拖动时禁掉文本选择', css.includes('touch-action:none') && css.includes('user-select:none'))
 check('清理中的项有陨石飞过动画', css.includes('dc-meteor-fly') && css.includes('dc-meteor'))
 check('面板外框有火箭绕行', css.includes('dc-orbit') && css.includes('.dc-rocket'))
-check('清理时按钮亮红光', css.includes('dc-red-pulse') && css.includes('data-glow="red"'))
-check('完成后按钮闪绿光 5 下', css.includes('dc-green-blink') && /\.52s ease-in-out 5/.test(css))
-check('面板用淡入淡出（不做位移缩放）', css.includes('dc-fade-in') && css.includes('dc-fade-out') && !css.includes('dc-pop-in'))
+check('清理时按钮进入工作态（强调色边框 + 脉动）', css.includes('dc-working') && css.includes('data-glow="red"'))
+check('完成后按钮闪绿光 5 下', css.includes('dc-done') && /\.6s ease-in-out 5/.test(css))
+check('面板用短淡入（位移仅 2px，不做缩放）', css.includes('dc-in') && css.includes('dc-out') && !css.includes('dc-pop-in') && css.includes('translateY(-2px)'))
 check('尊重减少动效偏好', css.includes('prefers-reduced-motion'))
 
 // ── 首屏渲染 ────────────────────────────────────────────────────────────────
@@ -329,8 +329,8 @@ if (internals !== undefined) {
 // ── 名字 ────────────────────────────────────────────────────────────────────
 {
   const internals = exported.__internals
-  check('展示名是 C Disk Cleaner', internals.DISPLAY_NAME === 'C Disk Cleaner', internals.DISPLAY_NAME)
-  check('中英文案里都带新名字', internals.LEX.zh['app.name'] === 'C Disk Cleaner' && internals.LEX.en['app.name'] === 'C Disk Cleaner')
+  check('展示名是 DSH-Cleaner', internals.DISPLAY_NAME === 'DSH-Cleaner', internals.DISPLAY_NAME)
+  check('中英文案里都带新名字', internals.LEX.zh['app.name'] === 'DSH-Cleaner' && internals.LEX.en['app.name'] === 'DSH-Cleaner')
 }
 
 // ── 面板落位：相对按钮居中，且绝不压住按钮 ──────────────────────────────────

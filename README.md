@@ -1,6 +1,6 @@
-# C Disk Cleaner
+# DSH-Cleaner
 
-> DSH 插件（包名仍然是 `dsh-cleaner`）。仓库：https://github.com/magicbaobaoli/c-disk-cleaner
+> DSH 插件（包名仍然是 `dsh-cleaner`）。仓库：https://github.com/magicbaobaoli/dsh-cleaner
 
 DSH 里常驻一枚小垃圾桶按钮（默认在窗口正中），**随时点一下就能清掉可安全重建的缓存、释放 C 盘空间**。
 

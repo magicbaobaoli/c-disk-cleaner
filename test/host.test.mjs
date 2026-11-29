@@ -10,7 +10,7 @@
  *
  * 跑法：node test/host.test.mjs
  */
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createServer } from 'node:http'
@@ -240,6 +240,55 @@ let scanned = null
 
   if (savedAppData === undefined) delete process.env.APPDATA; else process.env.APPDATA = savedAppData
   if (savedUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = savedUserProfile
+}
+
+// ── 安全：符号链接/junction 不穿透 ────────────────────────────────────────
+{
+  const { mkdir: mk2, writeFile: wf2, symlink: sl2 } = await import('node:fs/promises')
+  const precious = join(root, 'precious')
+  await mk2(precious, { recursive: true })
+  await wf2(join(precious, 'keep.txt'), 'DO NOT DELETE')
+
+  const cacheDir = join(home, 'cache', 'dsh-image-gen', 'inspiration')
+  await mk2(cacheDir, { recursive: true })
+  await wf2(join(cacheDir, 'normal.bin'), 'x'.repeat(2048))
+
+  let linkMade = false
+  try {
+    await sl2(precious, join(cacheDir, 'evil-link'), 'junction')
+    linkMade = true
+  } catch {
+    /* 某些环境不允许建 junction，跳过这条断言 */
+  }
+
+  const r = await (await call('/dsh-cleaner/clean-item?id=dsh-image', { method: 'POST' })).body
+  check('正常文件被清理', Number(r.freed) >= 2048, String(r.freed))
+  if (linkMade) {
+    check('junction 被跳过而不是跟进去删', Number(r.skipped) >= 1, String(r.skipped))
+    check('junction 指向的外部文件完好', await stat(join(precious, 'keep.txt')).then(() => true).catch(() => false))
+  } else {
+    check('junction 被跳过而不是跟进去删（本环境建不了 junction，跳过）', true)
+    check('junction 指向的外部文件完好（同上，跳过）', true)
+  }
+}
+
+// ── 安全：审计日志 ─────────────────────────────────────────────────────────
+{
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  const logPath = join(process.env.DSH_HOME, 'dsh-cleaner', 'audit.log')
+  const text = await readFile(logPath, 'utf8').catch(() => '')
+  const lines = text.split('\n').filter(Boolean)
+  check('清理后会写审计日志', lines.length >= 1, lines.length + ' 条')
+  if (lines.length > 0) {
+    let entry = null
+    try { entry = JSON.parse(lines[lines.length - 1]) } catch { entry = null }
+    check('审计条目是合法 JSON', entry !== null)
+    check('审计条目含时间/目标/释放量', entry !== null && !!entry.at && !!entry.id && typeof entry.freed === 'number',
+      JSON.stringify(entry).slice(0, 120))
+    check('审计只记事实，不记文件内容', !text.includes('DO NOT DELETE'))
+  }
+  const audit = await call('/dsh-cleaner/audit?limit=5')
+  check('/audit 端点返回记录', audit.status === 200 && Array.isArray(audit.body.entries))
 }
 
 // ── /config：偏好持久化 ────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 {
   "name": "dsh-cleaner",
-  "version": "0.6.0",
-  "description": "C Disk Cleaner — DSH 里一枚可拖动/居中/贴边的小垃圾桶，随时点一下清理缓存、释放 C 盘空间。",
+  "version": "1.0.0",
+  "description": "DSH-Cleaner — DSH 里一枚常驻的小垃圾桶按钮，随时清理可安全重建的缓存。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
